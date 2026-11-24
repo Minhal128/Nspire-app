@@ -1,5 +1,7 @@
 import re
 
+import utils.transport
+import utils.session
 with open('src/screens/BuildingInspectionScreen.tsx', 'r') as f:
     content = f.read()
 
