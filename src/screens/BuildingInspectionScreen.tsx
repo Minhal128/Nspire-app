@@ -267,9 +267,19 @@ export default function BuildingInspectionScreen() {
     const propId = property._id || (property as any).id;
     if (!propId) return;
     try {
+      // The allocation per building goes with it: the lists and the website
+      // count progress against buildingDetails[].unitsForInspection, which
+      // was saved as 0 at creation and never updated here.
+      const stored = ((property as any).buildingDetails || []) as any[];
       await propertyService.updateProperty(String(propId), {
         inspectionCoverage: pendingCoverage,
         calculatedUnits: pendingCalculatedUnits,
+        buildingDetails: buildings.map((b, i) => ({
+          ...(stored.find((d: any) => d.buildingId === b.buildingId) || {}),
+          buildingId: b.buildingId,
+          totalUnits: b.totalUnits,
+          unitsForInspection: base + (i < remainder ? 1 : 0),
+        })),
       });
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to save coverage selection');

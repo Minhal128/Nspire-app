@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { globalInspectionProgress } from '../utils/globalState';
 import { inspectionService } from '../services/inspectionService';
+import { propertyService } from '../services/propertyService';
 import { findingFacts, findingsFromProgress, uniqueReportFindings } from '../services/web/reportRules';
 import type { ScoreArea } from '../services/web/reportRules';
 import { withoutGeneralComments } from '../services/web/generalComments';
@@ -110,7 +111,9 @@ const InspectionCategoriesScreen: React.FC<Props> = ({ navigation, route }) => {
   // Display label only. It used to feed every storage key and the backend
   // building_id, so renaming a building wrote that session's work under a name
   // that resets to buildingId on the next visit -- the data was never read again.
-  const [buildingLabel, setBuildingLabel] = useState(buildingId);
+  const [buildingLabel, setBuildingLabel] = useState(() =>
+    String(((property as any)?.buildingDetails || []).find((d: any) => d.buildingId === buildingId)?.name || buildingId),
+  );
   const [editBuildingModalVisible, setEditBuildingModalVisible] = useState(false);
   const [tempBuildingName, setTempBuildingName] = useState(buildingId);
 
@@ -815,8 +818,20 @@ const InspectionCategoriesScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const handleSaveBuildingName = () => {
-    setBuildingLabel(tempBuildingName.trim() || buildingId);
+    const name = tempBuildingName.trim() || buildingId;
+    setBuildingLabel(name);
     setEditBuildingModalVisible(false);
+    // On the property too (buildingDetails[].name), where the report and the
+    // website read it. It used to be this screen's alone.
+    const propId = (property as any)?._id || (property as any)?.id;
+    if (!propId) return;
+    const details = [...(((property as any)?.buildingDetails || []) as any[])];
+    const index = details.findIndex((d: any) => d.buildingId === buildingId);
+    if (index >= 0) details[index] = { ...details[index], name };
+    else details.push({ buildingId, name });
+    propertyService
+      .updateProperty(String(propId), { buildingDetails: details })
+      .catch((error: any) => console.warn('Could not save the building name:', error?.message));
   };
 
   const handleCancelBuildingEdit = () => {

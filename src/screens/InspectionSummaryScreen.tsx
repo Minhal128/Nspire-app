@@ -44,6 +44,7 @@ import {
   rowRules,
   sampleSize as sampleSizeFor,
   scoreArea,
+  propertyUnitNames,
 } from '../services/web/reportRules';
 import inspectionService from '../services/inspectionService';
 import { inspectedUnitKey, inspectedUnitKeys } from '../utils/inspectionProgressUtils';
@@ -605,6 +606,8 @@ const InspectionSummaryScreen = ({ navigation, route }: Props) => {
       inspectionCounts,
       // Every building of the property has its block in the report.
       buildingNames,
+      // The names the units were given, by building.
+      unitNames: propertyUnitNames(property),
       occupancyInfo: {
         totalUnits: property.totalUnits || selectedUnits.length,
         occupiedUnits: property.totalUnits || selectedUnits.length,

@@ -151,6 +151,13 @@ const EXCEL_STUBS = {
 
 export async function resolve(specifier, context, next) {
   const parent = context.parentURL || '';
+
+  // A .json import (data/inspectionData.ts reads its deficiencies from one)
+  // needs the attribute Metro adds for it.
+  if (specifier.endsWith('.json')) {
+    const resolved = await next(specifier, context);
+    return { ...resolved, importAttributes: { type: 'json' } };
+  }
   const fromQueue = parent.includes('/services/offlineQueue.ts');
 
   if (specifier === '@react-native-community/netinfo') {

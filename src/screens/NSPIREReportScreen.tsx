@@ -52,6 +52,8 @@ import {
   rowRules,
   sampleSize as sampleSizeFor,
   scoreArea,
+  findingPictures,
+  propertyUnitNames,
 } from '../services/web/reportRules';
 import { inspectedUnitKey } from '../utils/inspectionProgressUtils';
 
@@ -203,6 +205,8 @@ export default function NSPIREReportScreen({ navigation, route }: NSPIREReportSc
       id: finding.id || `DEF-${index + 1}`,
       deficiencyQRId: finding.deficiencyQRId || `QR-${Math.floor(10000000 + Math.random() * 90000000)}`,
       imageUri: finding.imageUri || '',
+      // Every picture the finding has: the report prints them all.
+      photos: findingPictures(finding),
       building: finding.building || property?.building || 'A',
       unit: finding.unit || property?.unit || '-',
       room: finding.location || finding.room || '-',
@@ -401,6 +405,8 @@ export default function NSPIREReportScreen({ navigation, route }: NSPIREReportSc
       inspectionCounts: { buildings: buildingNames.length, units: totalUnits, sampleSize, unitsInspected },
       // Every building of the property has its block in the report.
       buildingNames,
+      // The names the units were given, by building.
+      unitNames: propertyUnitNames(property),
       occupancyInfo: {
         totalUnits: property?.units ?? 1,
         occupiedUnits: property?.occupiedUnits || (property?.units ?? 1),

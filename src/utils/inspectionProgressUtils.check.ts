@@ -8,9 +8,32 @@
 
 import assert from 'node:assert';
 import {
+  allocatedUnits,
   calculatePropertyProgressPercent,
   countUniqueDeficiencies,
+  recordCompletion,
 } from './inspectionProgressUtils.ts';
+import { sampleSize } from '../services/web/reportRules.ts';
+import { OUTSIDE_ITEMS } from '../data/inspectionData.ts';
+
+// --- the units a property is to inspect ---------------------------------------
+// Both the website and this app create a property with 0 units to inspect on
+// every building, so the allocation alone read as none, and a property was
+// 100% done once its Outside and Inside were.
+assert.strictEqual(allocatedUnits({ units: 99, calculatedUnits: 4, buildingDetails: [{ unitsForInspection: 0 }] }), 4, 'an allocation of 0 gives way to the sample chosen');
+assert.strictEqual(allocatedUnits({ units: 10 }), sampleSize(10), 'with no sample chosen, the table gives the units');
+assert.strictEqual(allocatedUnits({ units: 10, buildingDetails: [{ unitsForInspection: 3 }, { unitsForInspection: 2 }] }), 5, 'a saved allocation is the allocation');
+
+// --- how much of a pass is done -------------------------------------------------
+assert.strictEqual(recordCompletion({ inspectionType: 'outside' }, 'outside'), 1, 'a record with no answers counts in full, as it always did');
+assert.strictEqual(recordCompletion({ responses: {} }, 'outside'), 1, 'and so does one with an empty sheet of answers');
+const half = Object.fromEntries(OUTSIDE_ITEMS.map((item, index) => [item.name, index % 2 === 0 ? 'No OD' : null]));
+assert.strictEqual(
+  recordCompletion({ responses: half }, 'outside'),
+  Math.ceil(OUTSIDE_ITEMS.length / 2) / OUTSIDE_ITEMS.length,
+  'a pass counts for the share of its items that are answered',
+);
+assert.strictEqual(recordCompletion({ responses: { 'one item': 'OD' } }, 'outside'), 1 / OUTSIDE_ITEMS.length, 'one answer of the section is one item of it, not the whole pass');
 
 // --- calculatePropertyProgressPercent -------------------------------------
 

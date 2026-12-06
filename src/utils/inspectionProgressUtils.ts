@@ -1,4 +1,5 @@
-import { findingKey } from '../services/web/reportRules';
+import { findingKey, sampleSize } from '../services/web/reportRules';
+import { INSIDE_ITEMS, OUTSIDE_ITEMS, UNIT_ITEMS } from '../data/inspectionData';
 
 type ProgressRecordLike = {
   propertyId?: any;
@@ -215,6 +216,50 @@ export const extractUnitSuffixFromInspectionTypeToken = (inspectionTypeToken: un
   return token.slice(token.indexOf('_') + 1).trim();
 };
 
+type ProgressSection = 'outside' | 'inside' | 'unit';
+
+/** How many items each section has to answer. */
+const SECTION_ITEMS: Record<ProgressSection, number> = {
+  outside: OUTSIDE_ITEMS.length,
+  inside: INSIDE_ITEMS.length,
+  unit: UNIT_ITEMS.length,
+};
+
+/**
+ * The units the property is to inspect: the allocation saved on its
+ * buildings when there is one, else the sample chosen for it, else the
+ * sample the table gives its units. Both the website and this app save
+ * every building with 0 units to inspect when a property is created, so
+ * read as the allocation alone a property was done once its Outside and
+ * Inside were, units or no units.
+ */
+export const allocatedUnits = (property: {
+  units?: number;
+  calculatedUnits?: number;
+  buildingDetails?: { unitsForInspection?: number }[];
+}): number => {
+  const details = Array.isArray(property?.buildingDetails) ? property.buildingDetails : [];
+  const allocated = details.reduce((sum, detail) => sum + (Number(detail?.unitsForInspection) || 0), 0);
+  if (allocated > 0) return allocated;
+  const chosen = Number(property?.calculatedUnits);
+  if (Number.isFinite(chosen) && chosen > 0) return chosen;
+  return sampleSize(Number(property?.units) || 0);
+};
+
+/**
+ * How much of a pass is done: the items answered over the section's items.
+ * A record that keeps no answers counts as done, as every record used to.
+ */
+export const recordCompletion = (record: any, section: ProgressSection): number => {
+  const responses = record?.responses ?? record?.inspectionData?.responses;
+  if (!responses || typeof responses !== 'object') return 1;
+  const values = Object.values(responses as Record<string, unknown>);
+  if (values.length === 0) return 1;
+  const answered = values.filter((value) => value !== null && value !== undefined && value !== '').length;
+  const total = Math.max(values.length, SECTION_ITEMS[section] || 0);
+  return Math.min(1, answered / total);
+};
+
 /**
  * Percentage of inspection tasks completed for a property.
  *
@@ -238,24 +283,29 @@ export const calculatePropertyProgressPercent = (
     (p: any) => p?.propertyId === propId || p?.propertyId?._id === propId,
   );
 
-  const uniqueTasks = new Set<string>();
+  // Each pass once, for the most of it any of its records has done.
+  const passes = new Map<string, number>();
   own.forEach((p: any) => {
     const type = String(p?.inspectionType || '').toLowerCase();
     const buildingId = p?.buildingId || 'B1';
+    let key = '';
+    let section: ProgressSection | '' = '';
     if (type.startsWith('unit_')) {
-      uniqueTasks.add(`${buildingId}_unit_${p.unitId}`);
+      key = `${buildingId}_unit_${p.unitId}`;
+      section = 'unit';
     } else if (type === 'inside' || type === 'outside') {
-      uniqueTasks.add(`${buildingId}_${type}`);
+      key = `${buildingId}_${type}`;
+      section = type;
     }
+    if (!key || !section) return;
+    passes.set(key, Math.max(passes.get(key) || 0, recordCompletion(p, section)));
   });
 
-  const allocatedUnits = property.buildingDetails && property.buildingDetails.length > 0
-    ? property.buildingDetails.reduce((sum, b) => sum + (b?.unitsForInspection || 0), 0)
-    : property.calculatedUnits !== undefined ? property.calculatedUnits : (property.units ?? 0);
-
-  const totalTasks = ((property.buildings || 0) * 2) + allocatedUnits;
+  const totalTasks = ((property.buildings || 0) * 2) + allocatedUnits(property);
   if (totalTasks <= 0) return 0;
-  return Math.min(100, Math.round((uniqueTasks.size / totalTasks) * 100));
+  let done = 0;
+  passes.forEach((completion) => { done += completion; });
+  return Math.min(100, Math.round((done / totalTasks) * 100));
 };
 
 /**

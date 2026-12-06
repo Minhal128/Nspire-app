@@ -117,7 +117,7 @@ assert.deepStrictEqual(collectGeneralComments(rows), all);
 // --- the report draws them in their own block, never as a row -------------------
 const generator = read(new URL('src/services/web/enhancedNspirePDFService.ts', root));
 assert.ok(
-  generator.includes('const rows: ReportRow[] = withoutGeneralComments(report.deficiencies).map((deficiency) => ({') &&
+  generator.includes('const rows: ReportRow[] = withoutGeneralComments(report.deficiencies).map((deficiency) => {') &&
     generator.includes('generateEnhancedDeficiencyTable(buildings, rows, filedComments, options)') &&
     generator.includes('const scores = reportScores(rows);'),
   'the report must keep general comments out of the deficiency tables, and out of the scores',

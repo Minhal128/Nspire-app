@@ -27,6 +27,7 @@ import {
   rowRules,
   sampleSize as sampleSizeFor,
   scoreArea,
+  propertyUnitNames,
 } from '../services/web/reportRules';
 import { inspectedUnitKey } from './inspectionProgressUtils';
 
@@ -640,6 +641,8 @@ export const generateNSPIREReport = (
     inspectionCounts,
     // Every building of the property has its block in the report.
     buildingNames,
+    // The names the units were given, by building.
+    unitNames: propertyUnitNames(property),
     summary,
     categoryBreakdown,
     deficiencies,

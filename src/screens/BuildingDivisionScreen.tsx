@@ -101,6 +101,8 @@ const BuildingDivisionScreen: React.FC<BuildingDivisionScreenProps> = ({ navigat
       units: buildings.reduce((sum, b) => sum + b.units, 0),
       buildingDetails: buildings.map((b, i) => ({
         buildingId: `B${i + 1}`,
+        // The name it was given, kept on the property for the report.
+        name: b.name,
         totalUnits: b.units,
         unitsForInspection: 0,
       })),
