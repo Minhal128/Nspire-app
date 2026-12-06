@@ -26,6 +26,7 @@ import {
 import { getData } from '../utils/storage';
 import { globalInspectionProgress } from '../utils/globalState';
 import { inspectionService } from '../services/inspectionService';
+import { propertyService } from '../services/propertyService';
 import { progressSocketService } from '../services/progressSocketService';
 import {
   normalizeUnitIdentifier,
@@ -53,11 +54,18 @@ const PropertyInfoScreen: React.FC<Props> = ({ navigation, route }) => {
   const buildingId = paramBuildingId || 'B1';
   const propertyId = property._id || property.id || property.propertyId || 'unknown';
 
-  // Editable unit names
-  const [unitNames, setUnitNames] = useState<string[]>(selectedUnits);
+  // Editable unit names. The names the units were given live on the property
+  // (buildingDetails[].unitNames, by the unit as it was drawn), where the
+  // website and the report read them too; they used to be this screen's alone.
+  const givenUnitNames: Record<string, string> =
+    ((property as any)?.buildingDetails || []).find((d: any) => d.buildingId === buildingId)?.unitNames || {};
+  // Coming back from a unit, the list already carries the names it was given.
+  const drawnUnit = (unit: string) => Object.keys(givenUnitNames).find((key) => givenUnitNames[key] === unit) || unit;
+  const namedUnits = selectedUnits.map((unit) => givenUnitNames[unit] || unit);
+  const [unitNames, setUnitNames] = useState<string[]>(namedUnits);
   const [completedUnits, setCompletedUnits] = useState<string[]>(passedCompletedUnits || []);
   const [editModalVisible, setEditModalVisible] = useState(false);
-  const [tempUnitNames, setTempUnitNames] = useState<string[]>(selectedUnits);
+  const [tempUnitNames, setTempUnitNames] = useState<string[]>(namedUnits);
 
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -398,8 +406,23 @@ const PropertyInfoScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const handleSaveUnitNames = () => {
-    setUnitNames(tempUnitNames.map(n => n.trim() || 'Unnamed'));
+    const names = tempUnitNames.map(n => n.trim() || 'Unnamed');
+    setUnitNames(names);
     setEditModalVisible(false);
+    // On the property too, as the website does, so the names survive leaving
+    // this screen and reach the report.
+    const propId = (property as any)?._id || (property as any)?.id;
+    if (!propId) return;
+    const given: Record<string, string> = { ...givenUnitNames };
+    selectedUnits.forEach((unit, index) => { given[drawnUnit(unit)] = names[index] || unit; });
+    const details = [...(((property as any)?.buildingDetails || []) as any[])];
+    const index = details.findIndex((d: any) => d.buildingId === buildingId);
+    if (index >= 0) details[index] = { ...details[index], unitNames: given };
+    else details.push({ buildingId, unitNames: given });
+    (property as any).buildingDetails = details;
+    propertyService
+      .updateProperty(String(propId), { buildingDetails: details })
+      .catch((error: any) => console.warn('Could not save the unit names:', error?.message));
   };
 
   const handleCancelEdit = () => {
