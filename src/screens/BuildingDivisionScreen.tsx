@@ -77,6 +77,15 @@ const BuildingDivisionScreen: React.FC<BuildingDivisionScreenProps> = ({ navigat
   const totalCalculatedUnits = totalUnitsOf(buildings);
   const unitsMatch = totalCalculatedUnits === originalTotalUnits;
 
+  const showSavedProperty = (newProperty: typeof propertyData, title: string, message: string) => {
+    const openDashboard = () => navigation.navigate('Dashboard', { newProperty });
+    if (Platform.OS === 'web') {
+      openDashboard();
+    } else {
+      Alert.alert(title, message, [{ text: 'OK', onPress: openDashboard }]);
+    }
+  };
+
   const handleUpdate = async () => {
     // Validate that total units match
     if (!unitsMatch) {
@@ -122,13 +131,7 @@ const BuildingDivisionScreen: React.FC<BuildingDivisionScreenProps> = ({ navigat
           await AsyncStorage.setItem(`buildingNames_${propId}`, JSON.stringify(namesMap));
         }
 
-        Alert.alert('Success', 'Data saved successfully', [
-          {
-            text: 'OK',
-            onPress: () =>
-              navigation.navigate('Dashboard', { newProperty: response.property || propertyData }),
-          },
-        ]);
+        showSavedProperty(response.property || propertyData, 'Success', 'Data saved successfully');
       } else {
         Alert.alert('Error', response.message || 'Failed to add property');
       }
@@ -158,10 +161,10 @@ const BuildingDivisionScreen: React.FC<BuildingDivisionScreenProps> = ({ navigat
         return;
       }
 
-      Alert.alert(
+      showSavedProperty(
+        localProperty,
         'Saved offline',
         'No connection right now. The property is saved on this device and will be sent automatically when you are back online.',
-        [{ text: 'OK', onPress: () => navigation.navigate('Dashboard', { newProperty: localProperty }) }],
       );
     } finally {
       setIsLoading(false);

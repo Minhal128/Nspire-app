@@ -45,9 +45,14 @@ import {
   sampleSize as sampleSizeFor,
   scoreArea,
   propertyUnitNames,
+  areaChecklistResults,
+  unitChecklistResults,
+  unitChecklistLabel,
+  reportBuilding,
+  unitLabel,
 } from '../services/web/reportRules';
 import inspectionService from '../services/inspectionService';
-import { inspectedUnitKey, inspectedUnitKeys } from '../utils/inspectionProgressUtils';
+import { countInspectedUnits } from '../utils/inspectionProgressUtils';
 import { storeData, getData } from '../utils/storage';
 import { stripeService } from '../utils/stripeService';
 import { resolveUnlockReference } from '../utils/stripeUnlock';
@@ -190,7 +195,8 @@ const InspectionSummaryScreen = ({ navigation, route }: Props) => {
   // The units inspected, for the counts on this screen and in the report: the
   // units with a record of their own on the server, and the units something
   // was found or noted in. Offline only the second kind is known.
-  const [recordedUnitKeys, setRecordedUnitKeys] = useState<string[]>([]);
+  const [areaChecklist, setAreaChecklist] = useState<ReturnType<typeof areaChecklistResults>>([]);
+  const [unitChecklist, setUnitChecklist] = useState<ReturnType<typeof unitChecklistResults>>([]);
   useEffect(() => {
     let cancelled = false;
     Promise.all([
@@ -198,7 +204,10 @@ const InspectionSummaryScreen = ({ navigation, route }: Props) => {
       inspectionService.getInspections({ property: propertyId, status: 'completed' }).catch(() => null),
     ]).then(([progress, completed]) => {
       if (cancelled) return;
-      if (progress?.success) setRecordedUnitKeys(inspectedUnitKeys(propertyId, progress.progress));
+      if (progress?.success) {
+        setAreaChecklist(areaChecklistResults(progress.progress));
+        setUnitChecklist(unitChecklistResults(progress.progress, propertyUnitNames(property)));
+      }
       if (!progress?.success && !completed?.success) return;
 
       const finalized = (completed?.inspections || []).map((inspection: any) => ({
@@ -212,13 +221,12 @@ const InspectionSummaryScreen = ({ navigation, route }: Props) => {
     return () => {
       cancelled = true;
     };
-  }, [propertyId]);
-  const unitsInspected = new Set<string>([
-    ...recordedUnitKeys,
-    ...mergedDeficiencies
-      .filter((d: any) => scoreArea(rowArea(d)) === 'unit' && rowUnit(d) && rowUnit(d) !== '-')
-      .map((d: any) => inspectedUnitKey(rowBuilding(d), rowUnit(d))),
-  ]).size;
+  }, [propertyId, property]);
+  const unitsInspected = countInspectedUnits(property, [
+    ...unitChecklist,
+    ...mergedDeficiencies.filter((d: any) => scoreArea(rowArea(d)) === 'unit')
+      .map((d: any) => ({ building: rowBuilding(d), unit: rowUnit(d) })),
+  ]);
   const totalUnits = Number(property?.units ?? property?.totalUnits ?? 0) || 0;
   // The sample size: what a deficiency's points are divided by.
   const sampleSize = sampleSizeFor(totalUnits);
@@ -226,6 +234,24 @@ const InspectionSummaryScreen = ({ navigation, route }: Props) => {
     ...property,
     buildings: property?.buildings ?? property?.totalBuildings,
   });
+  const unitNames = propertyUnitNames(property);
+  const checklistRows = [
+    ...areaChecklist.map(row => ({
+      building: reportBuilding(row.building, buildingNames),
+      label: row.area === 'inside' ? 'Inside' : 'Outside',
+      result: row,
+      key: JSON.stringify([row.building, 'area', row.area]),
+    })),
+    ...unitChecklist.map(row => {
+      const building = reportBuilding(row.building, buildingNames);
+      return {
+        building,
+        label: unitLabel(unitNames, building, row.building, row.unit),
+        result: row,
+        key: JSON.stringify([row.building, 'unit', row.unit]),
+      };
+    }),
+  ];
   const inspectionCounts = {
     buildings: buildingNames.length,
     units: totalUnits,
@@ -608,6 +634,8 @@ const InspectionSummaryScreen = ({ navigation, route }: Props) => {
       buildingNames,
       // The names the units were given, by building.
       unitNames: propertyUnitNames(property),
+      areaChecklist,
+      unitChecklist,
       occupancyInfo: {
         totalUnits: property.totalUnits || selectedUnits.length,
         occupiedUnits: property.totalUnits || selectedUnits.length,
@@ -1054,7 +1082,7 @@ const InspectionSummaryScreen = ({ navigation, route }: Props) => {
 
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>Units Inspected:</Text>
-                <Text style={styles.detailValue}>{selectedUnits.length}</Text>
+                <Text style={styles.detailValue}>{unitsInspected}</Text>
               </View>
 
               <View style={styles.detailRow}>
@@ -1071,6 +1099,11 @@ const InspectionSummaryScreen = ({ navigation, route }: Props) => {
         ) : (
           <View style={styles.deficienciesCard}>
             <Text style={styles.deficienciesTitle}>Recorded Deficiencies</Text>
+            {checklistRows.map(({ key, building, label, result }) => (
+              <Text key={key} style={styles.checklistRow}>
+                {building} · <Text style={styles.detailValue}>{label}</Text> — {unitChecklistLabel(result)}
+              </Text>
+            ))}
 
             {deficiencyItems.length > 0 ? (
               deficiencyItems.map((defItem: any, index: number) => (
@@ -1127,8 +1160,14 @@ const InspectionSummaryScreen = ({ navigation, route }: Props) => {
               ))
             ) : (
               <View style={styles.noDeficienciesContainer}>
-                <Ionicons name="checkmark-circle-outline" size={48} color="#10B981" />
-                <Text style={styles.noDeficienciesText}>No deficiencies recorded</Text>
+                {checklistRows.some(row => row.result.od > 0) ? (
+                  <Text style={styles.noDeficienciesText}>OD marked on checklist. No detailed findings recorded.</Text>
+                ) : (
+                  <>
+                    <Ionicons name="checkmark-circle-outline" size={48} color="#10B981" />
+                    <Text style={styles.noDeficienciesText}>No deficiencies recorded</Text>
+                  </>
+                )}
               </View>
             )}
           </View>
@@ -1768,6 +1807,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+  },
+  checklistRow: {
+    color: '#1A1A1A',
+    fontSize: 14,
+    marginBottom: 8,
   },
   deficienciesTitle: {
     fontSize: 16,

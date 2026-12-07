@@ -1,3 +1,4 @@
+import { areaChecklistResults, propertyUnitNames, unitChecklistResults } from '../services/web/reportRules';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -203,9 +204,15 @@ export default function InspectionStatusScreen({ navigation }: InspectionStatusS
     return null;
   };
 
-  const buildReport = (property: PropertyWithInspection) => {
+  const buildReport = async (property: PropertyWithInspection) => {
     const inspection = property.inspection || {};
+    const progress = await inspectionService.getAllProgress({ propertyId: property._id });
     return generateNSPIREReport({
+      unitChecklist: unitChecklistResults(progress.progress || [], propertyUnitNames(property)),
+      areaChecklist: areaChecklistResults(progress.progress || []),
+      inspectionNo: inspection.inspectionNo || inspection.inspectionId,
+      startDate: inspection.scheduledDate ? new Date(inspection.scheduledDate) : undefined,
+      endDate: inspection.completedDate ? new Date(inspection.completedDate) : undefined,
       findings: inspection.findings || inspection.deficiencies || [],
       // The list's property over the inspection's own copy of it: the copy has
       // a name and an address but not the buildings, and the report has a
@@ -239,7 +246,7 @@ export default function InspectionStatusScreen({ navigation }: InspectionStatusS
       }
       const whole = await withWholeInspection(property);
       if (!whole) return;
-      const nspireReport = buildReport(whole);
+      const nspireReport = await buildReport(whole);
       const result = await enhancedNspirePDFService.generateAndShareEnhancedPDF(nspireReport as any, {
         includeImages: true,
         imageQuality: 'high',
@@ -270,7 +277,7 @@ export default function InspectionStatusScreen({ navigation }: InspectionStatusS
     try {
       const whole = await withWholeInspection(property);
       if (!whole) return;
-      const result = await printNspireExcel(buildReport(whole));
+      const result = await printNspireExcel(await buildReport(whole));
       if (!result.success) Alert.alert('Print Failed', result.error || 'Could not print the report.');
     } finally {
       setDownloadingId(null);
@@ -286,7 +293,7 @@ export default function InspectionStatusScreen({ navigation }: InspectionStatusS
     try {
       const whole = await withWholeInspection(property);
       if (!whole) return;
-      const nspireReport = buildReport(whole);
+      const nspireReport = await buildReport(whole);
       const result = await exportNspireExcel(nspireReport, safeFileName(property.name));
       if (!result.success) {
         Alert.alert('Download Failed', result.error || 'Could not generate the Excel file.');
@@ -333,7 +340,7 @@ export default function InspectionStatusScreen({ navigation }: InspectionStatusS
       const whole = await withWholeInspection(property);
       if (!whole) return;
       navigation.navigate('NSPIREReport' as never, {
-        report: buildReport(whole),
+        report: await buildReport(whole),
         inspectionData: whole.inspection,
         property,
       } as never);

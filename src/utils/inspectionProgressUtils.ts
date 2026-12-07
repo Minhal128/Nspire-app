@@ -1,4 +1,4 @@
-import { findingKey, sampleSize } from '../services/web/reportRules';
+import { findingKey, propertyBuildings, propertyUnitNames, reportBuilding, sampleSize, unitLabel } from '../services/web/reportRules';
 import { INSIDE_ITEMS, OUTSIDE_ITEMS, UNIT_ITEMS } from '../data/inspectionData';
 
 type ProgressRecordLike = {
@@ -267,7 +267,7 @@ export const recordCompletion = (record: any, section: ProgressSection): number 
  * work is one "inside" and one "outside" pass per building, plus one pass per unit
  * allocated for inspection. Each distinct pass seen in the progress records counts once.
  */
-export const calculatePropertyProgressPercent = (
+export const calculatePropertyProgress = (
   property: {
     _id?: string;
     id?: string;
@@ -277,7 +277,7 @@ export const calculatePropertyProgressPercent = (
     buildingDetails?: { unitsForInspection?: number }[];
   },
   progressRecords: any[],
-): number => {
+) => {
   const propId = property._id || property.id;
   const own = (progressRecords || []).filter(
     (p: any) => p?.propertyId === propId || p?.propertyId?._id === propId,
@@ -302,11 +302,18 @@ export const calculatePropertyProgressPercent = (
   });
 
   const totalTasks = ((property.buildings || 0) * 2) + allocatedUnits(property);
-  if (totalTasks <= 0) return 0;
-  let done = 0;
-  passes.forEach((completion) => { done += completion; });
-  return Math.min(100, Math.round((done / totalTasks) * 100));
+  const answered = [...passes.values()].reduce((sum, completion) => sum + completion, 0);
+  const done = [...passes.values()].filter((completion) => completion >= 1).length;
+  return {
+    done: Math.min(done, totalTasks),
+    total: totalTasks,
+    percent: totalTasks > 0 ? Math.min(100, Math.round((answered / totalTasks) * 100)) : 0,
+  };
 };
+
+export const calculatePropertyProgressPercent = (
+  ...args: Parameters<typeof calculatePropertyProgress>
+): number => calculatePropertyProgress(...args).percent;
 
 /**
  * One unit of one building as a key, however the two were written down:
@@ -314,8 +321,23 @@ export const calculatePropertyProgressPercent = (
  */
 export const inspectedUnitKey = (building: unknown, unit: unknown): string => {
   const name = String(unit ?? '').trim().toUpperCase().replace(/^UNIT[\s_-]*/, '').replace(/^0+(?=\d)/, '');
-  return `${String(building ?? '').trim().toUpperCase() || 'B1'}|${name}`;
+  const buildingName = String(building ?? '').trim().toUpperCase();
+  if (!name || name === '-' || name === buildingName) return '';
+  return `${buildingName || 'B1'}|${name}`;
 };
+
+export function countInspectedUnits(property: any, rows: { building: unknown; unit: unknown }[]): number {
+  const buildings = propertyBuildings(property);
+  const names = propertyUnitNames(property);
+  const inspected = new Set<string>();
+  for (const row of rows) {
+    const building = reportBuilding(row.building, buildings);
+    const label = unitLabel(names, building, row.building, row.unit);
+    const key = inspectedUnitKey(building, label);
+    if (key && String(row.unit).toLowerCase() !== String(row.building).toLowerCase()) inspected.add(key);
+  }
+  return inspected.size;
+}
 
 /**
  * The units of a property that have a progress record of their own: the units
@@ -329,7 +351,8 @@ export const inspectedUnitKeys = (propertyId: string | undefined, progressRecord
     const type = String(p?.inspectionType || '').toLowerCase();
     const unit = String(p?.unitId ?? '').trim();
     if (!type.startsWith('unit') || !unit) return;
-    keys.add(inspectedUnitKey(p?.buildingId, unit));
+    const key = inspectedUnitKey(p?.buildingId, unit);
+    if (key) keys.add(key);
   });
   return [...keys];
 };

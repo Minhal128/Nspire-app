@@ -13,6 +13,7 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  Platform,
   Modal,
   Image,
   Dimensions,
@@ -55,7 +56,7 @@ import {
   findingPictures,
   propertyUnitNames,
 } from '../services/web/reportRules';
-import { inspectedUnitKey } from '../utils/inspectionProgressUtils';
+import { countInspectedUnits } from '../utils/inspectionProgressUtils';
 
 const { width, height } = Dimensions.get('window');
 
@@ -353,11 +354,10 @@ export default function NSPIREReportScreen({ navigation, route }: NSPIREReportSc
     // The scores, by the report's own rules; and the units inspected: every
     // unit something was found or noted in.
     const scores = reportScores(deficiencies);
-    const unitsInspected = new Set(
-      [...deficiencies, ...generalCommentEntries]
-        .filter((row) => scoreArea(row.area) === 'unit' && row.unit && row.unit !== '-')
-        .map((row) => inspectedUnitKey(row.building, row.unit)),
-    ).size;
+    const unitsInspected = countInspectedUnits(property, [
+      ...(data.unitChecklist || []),
+      ...[...deficiencies, ...generalCommentEntries].filter(row => scoreArea(row.area) === 'unit'),
+    ]);
 
     // Calculate summary
     const summary: DeficiencySummary = {
@@ -407,6 +407,8 @@ export default function NSPIREReportScreen({ navigation, route }: NSPIREReportSc
       buildingNames,
       // The names the units were given, by building.
       unitNames: propertyUnitNames(property),
+      unitChecklist: data.unitChecklist,
+      areaChecklist: data.areaChecklist,
       occupancyInfo: {
         totalUnits: property?.units ?? 1,
         occupiedUnits: property?.occupiedUnits || (property?.units ?? 1),
@@ -926,6 +928,9 @@ export default function NSPIREReportScreen({ navigation, route }: NSPIREReportSc
       );
     }
 
+    if (Platform.OS === 'web') {
+      return <iframe title="Report PDF Preview" sandbox="" srcDoc={previewHtml} style={{ flex: 1, width: '100%', border: 0 }} />;
+    }
     return (
       <View style={styles.previewContainer}>
         <WebView

@@ -1,3 +1,4 @@
+import { checklistAnswers, propertyUnitNames, savedUnitChecklist } from '../services/web/reportRules';
 import React, { useState, useEffect, useRef } from 'react';
 import { globalInspectionProgress } from '../utils/globalState';
 import {
@@ -142,10 +143,17 @@ const LocationInspectionScreen: React.FC<Props> = ({ navigation, route }) => {
 
         try {
           const propertyId = property?._id || property?.id || property?.propertyId || 'unknown';
-          const result: any = await api.get(`/inspections/progress?property_id=${propertyId}&unit_id=${buildingId}&inspection_type=${encodeURIComponent(canonicalInspectionType)}`);
+          let saved;
+          if (isUnitLocation) {
+            const result = await inspectionService.getAllProgress({ propertyId, buildingId });
+            saved = savedUnitChecklist(result.progress || [], buildingId, currentUnit || selectedUnits?.[0] || '', propertyUnitNames(property))?.responses;
+          } else {
+            const result: any = await api.get(`/inspections/progress?property_id=${propertyId}&unit_id=${buildingId}&inspection_type=${encodeURIComponent(canonicalInspectionType)}`);
+            saved = result?.items;
+          }
           const [jobs, hasUnsentEdits] = await Promise.all([offlineQueue.list(), AsyncStorage.getItem(unsentKey)]);
-          if (cancelled || !serverAnswersWin(jobs, queueKey, result?.items, !!hasUnsentEdits)) return;
-          const next = withSavedFindings(result.items);
+          if (cancelled || !serverAnswersWin(jobs, queueKey, saved, !!hasUnsentEdits)) return;
+          const next = withSavedFindings(checklistAnswers(saved, inspectionItems, 'id'));
           setResponses(current => {
             if (current !== local) return current;
             globalInspectionProgress[saveKey] = next;
@@ -317,6 +325,10 @@ const LocationInspectionScreen: React.FC<Props> = ({ navigation, route }) => {
           buildingId,
           location,
           currentUnit: currentUnit || null,
+          unitKey: isUnitLocation
+            ? Object.entries(property?.buildingDetails?.find((d: any) => d.buildingId === buildingId)?.unitNames || {})
+                .find(([, label]) => label === unitNameToMark)?.[0] || unitNameToMark
+            : undefined,
           // The server only marks Outside / Inside done (green) when told the
           // whole checklist is answered; without this they stayed at 0%.
           isComplete: inspectionItems.every((item) => !!responses[item.id]),
@@ -441,14 +453,6 @@ const LocationInspectionScreen: React.FC<Props> = ({ navigation, route }) => {
               style={{ marginRight: 6 }}
             />
             <Text style={styles.selectAllItemText}>All No OD</Text>
-          </TouchableOpacity>
-          {/* No checkbox on this one: it is an action, not a state the row
-              reports back. The other two keep theirs. */}
-          <TouchableOpacity
-            style={styles.selectAllItemCenter}
-            onPress={() => handleSelectAll('OD')}
-          >
-            <Text style={styles.observeDeficiencyText}>OBSERVE DEFICIENCY</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.selectAllItem}
@@ -816,21 +820,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  selectAllItemCenter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   selectAllItemText: {
     fontSize: 13,
     fontWeight: '500',
     color: '#374151',
-  },
-  observeDeficiencyText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#DC2626',
-    textAlign: 'center',
   },
   scrollView: {
     flex: 1,

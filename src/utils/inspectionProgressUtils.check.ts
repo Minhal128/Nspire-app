@@ -9,12 +9,33 @@
 import assert from 'node:assert';
 import {
   allocatedUnits,
+  calculatePropertyProgress,
   calculatePropertyProgressPercent,
   countUniqueDeficiencies,
+  inspectedUnitKeys,
+  countInspectedUnits,
   recordCompletion,
 } from './inspectionProgressUtils.ts';
 import { sampleSize } from '../services/web/reportRules.ts';
 import { OUTSIDE_ITEMS } from '../data/inspectionData.ts';
+
+const ribbonProperty = { _id: 'ribbon', buildings: 1, calculatedUnits: 1 };
+assert.deepStrictEqual(calculatePropertyProgress(ribbonProperty, [
+  { propertyId: 'ribbon', buildingId: 'B1', inspectionType: 'Outside', responses: { a: 'OK' } },
+  { propertyId: 'ribbon', buildingId: 'B1', inspectionType: 'Inside' },
+]), { done: 1, total: 3, percent: Math.round((1 + 1 / OUTSIDE_ITEMS.length) / 3 * 100) });
+assert.equal(countInspectedUnits({ buildingDetails: [
+  { buildingId: 'B1', name: 'East', unitNames: { 'Unit 001': 'Check 1' } },
+  { buildingId: 'B2', name: 'West', unitNames: { 'Unit 001': 'Check 1' } },
+] }, [
+  { building: 'B1', unit: 'Unit 001' }, { building: 'East', unit: 'Check 1' },
+  { building: 'B2', unit: 'Unit 001' }, { building: 'B2', unit: 'B2' },
+]), 2);
+assert.deepStrictEqual(inspectedUnitKeys('ribbon', [
+  { propertyId: 'ribbon', buildingId: 'B1', inspectionType: 'Unit_B1', unitId: 'b1' },
+  { propertyId: 'ribbon', buildingId: 'B1', inspectionType: 'Unit_001', unitId: 'Unit 001' },
+  { propertyId: 'ribbon', buildingId: 'B2', inspectionType: 'Unit_001', unitId: '1' },
+]), ['B1|1', 'B2|1']);
 
 // --- the units a property is to inspect ---------------------------------------
 // Both the website and this app create a property with 0 units to inspect on

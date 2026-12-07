@@ -5,6 +5,7 @@ import {
     TouchableOpacity,
     SafeAreaView,
     Modal,
+    Platform,
     ActivityIndicator,
     StyleSheet,
 } from 'react-native';
@@ -75,16 +76,25 @@ export default function ReportPreviewModal({
                     )}
                 </View>
 
-                <WebView
-                    source={{ html }}
-                    style={styles.webView}
-                    originWhitelist={['*']}
-                    scalesPageToFit={true}
-                    javaScriptEnabled={true}
-                    domStorageEnabled={true}
-                    startInLoadingState={true}
-                    showsVerticalScrollIndicator={true}
-                />
+                {Platform.OS === 'web' ? (
+                    <iframe
+                        title={title || 'Report Preview'}
+                        srcDoc={html}
+                        sandbox=""
+                        style={{ flex: 1, width: '100%', border: 0 }}
+                    />
+                ) : (
+                    <WebView
+                        source={{ html }}
+                        style={styles.webView}
+                        originWhitelist={['*']}
+                        scalesPageToFit={true}
+                        javaScriptEnabled={true}
+                        domStorageEnabled={true}
+                        startInLoadingState={true}
+                        showsVerticalScrollIndicator={true}
+                    />
+                )}
             </SafeAreaView>
         </Modal>
     );

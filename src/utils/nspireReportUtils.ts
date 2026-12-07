@@ -29,7 +29,7 @@ import {
   scoreArea,
   propertyUnitNames,
 } from '../services/web/reportRules';
-import { inspectedUnitKey } from './inspectionProgressUtils';
+import { countInspectedUnits } from './inspectionProgressUtils';
 
 /**
  * Sanitize description from AI to remove any potential JSON residue
@@ -478,6 +478,9 @@ export const generateNSPIREReport = (
     selectedUnits?: string[];
     status?: string;
     progressData?: any;
+    unitChecklist?: NSPIREInspectionReport['unitChecklist'];
+    areaChecklist?: NSPIREInspectionReport['areaChecklist'];
+    inspectionNo?: string;
   }
 ): NSPIREInspectionReport => {
   const now = new Date();
@@ -523,10 +526,14 @@ export const generateNSPIREReport = (
     return out > 0 || inside > 0 || unit > 0 || inspectedUnits > 0;
   }).length;
 
-  const inspectedUnitCount = Object.values(buildingProgressMap).reduce((sum: number, b: any) => {
-    const unitSet = new Set(Array.isArray(b?.inspectedUnits) ? b.inspectedUnits : []);
-    return sum + unitSet.size;
-  }, 0);
+  const progressUnits = Object.entries(buildingProgressMap).flatMap(([building, value]: [string, any]) =>
+    (Array.isArray(value?.inspectedUnits) ? value.inspectedUnits : []).map((unit: string) => ({ building, unit })),
+  );
+  const inspectedUnitCount = countInspectedUnits(property, [
+    ...progressUnits,
+    ...(inspectionData.unitChecklist || []),
+    ...[...deficiencies, ...generalCommentEntries].filter(row => scoreArea(row.area) === 'unit'),
+  ]);
 
   const sampledUnitsFromBuildings = Array.isArray(buildingRows)
     ? buildingRows.reduce((sum: number, b: any) => sum + Number(b?.unitsForInspection || 0), 0)
@@ -534,7 +541,7 @@ export const generateNSPIREReport = (
 
   // Build metadata
   const metadata: InspectionMetadata = {
-    inspectionNo: `INSP-${Date.now().toString(36).toUpperCase()}`,
+    inspectionNo: inspectionData.inspectionNo || `INSP-${Date.now().toString(36).toUpperCase()}`,
     inspectionType: INSPECTION_TYPE,
     escortName: escortName || property?.contactName || '-',
     propertyAddress: property?.address || '-',
@@ -600,16 +607,11 @@ export const generateNSPIREReport = (
   // The four counts the report prints. A unit is inspected when the progress
   // data says so, or when something was found or noted in it.
   const buildingNames = propertyBuildings(property);
-  const unitsWithFindings = new Set(
-    [...deficiencies, ...generalCommentEntries]
-      .filter((row) => scoreArea(row.area) === 'unit' && row.unit && row.unit !== '-')
-      .map((row) => inspectedUnitKey(row.building, row.unit)),
-  ).size;
   const inspectionCounts = {
     buildings: buildingNames.length,
     units: totalUnits,
     sampleSize,
-    unitsInspected: Math.max(inspectedUnitCount, unitsWithFindings),
+    unitsInspected: inspectedUnitCount,
   };
 
   // Generate recommendations based on findings
@@ -643,6 +645,8 @@ export const generateNSPIREReport = (
     buildingNames,
     // The names the units were given, by building.
     unitNames: propertyUnitNames(property),
+    unitChecklist: inspectionData.unitChecklist,
+    areaChecklist: inspectionData.areaChecklist,
     summary,
     categoryBreakdown,
     deficiencies,

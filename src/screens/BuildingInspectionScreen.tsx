@@ -1,3 +1,5 @@
+import { areaChecklistResults, checklistUnit, propertyUnitNames, unitChecklistResults, unitLabel } from '../services/web/reportRules';
+import { calculatePropertyProgress } from '../utils/inspectionProgressUtils';
 import React, { useState, useCallback, useMemo } from 'react';
 import { Modal } from 'react-native';
 import {
@@ -149,6 +151,7 @@ export default function BuildingInspectionScreen() {
   // a second tap does not start a second check.
 
   // Web parity: per-building completed tasks + renamable ID column
+  const [progressRecords, setProgressRecords] = useState<any[]>([]);
   const [completedUnitsMap, setCompletedUnitsMap] = useState<Record<string, string[]>>({});
   const columnHeaderName = 'Building Unique ID';
   const [coverageModalVisible, setCoverageModalVisible] = useState(false);
@@ -185,6 +188,10 @@ export default function BuildingInspectionScreen() {
     const propId = property._id || (property as any).id;
     if (!propId || buildings.length === 0) return;
 
+    inspectionService.getAllProgress({ propertyId: String(propId), timeoutMs: 8000 })
+      .then((result) => { if (result.success) setProgressRecords(result.progress); })
+      .catch(() => {});
+
     const map: Record<string, string[]> = {};
     await Promise.all(
       buildings.map(async (b) => {
@@ -216,11 +223,10 @@ export default function BuildingInspectionScreen() {
     }, [refreshCompletedUnits])
   );
 
-  const totalTasks = buildings.reduce((sum, b) => sum + (2 + b.unitsForInspection), 0);
-  const tasksDone = Object.values(completedUnitsMap).reduce((sum, arr) => sum + arr.length, 0);
-  const overallProgress = totalTasks > 0
-    ? Math.min(100, Math.round((tasksDone / totalTasks) * 100))
-    : 0;
+  const { total: totalTasks, done: tasksDone, percent: overallProgress } = calculatePropertyProgress(
+    { ...property, buildings: buildings.length, buildingDetails: buildings, calculatedUnits },
+    progressRecords,
+  );
   // Every building's outside, inside and units are done: the report is due.
   // The summary and the export are switched off only for an inspection still
   // in progress (config/featureFlags); at 100% they are the way to the report.
@@ -339,6 +345,7 @@ export default function BuildingInspectionScreen() {
       // supply it (a draft on the device, a draft on the server, or the full
       // sweep), and every one of them has to honour the button that was pressed.
       const present = (reportData: any, title: string) => {
+        reportData = { ...reportData, property: { ...reportData.property, ...property }, areaChecklist: areaChecklistResults(progressRecords), unitChecklist: unitChecklistResults(progressRecords, propertyUnitNames(property)) };
         if (destination === 'reports') {
           const nspireReport = generateNSPIREReport(reportData as any);
           nspireReport.metadata.inspectorName = inspector;
@@ -719,6 +726,7 @@ export default function BuildingInspectionScreen() {
         return acc;
       }, {});
 
+      const namesForUnits = propertyUnitNames(property);
       const buildingProgressMap: Record<string, BuildingProgressEntry> = {};
 
       const ensureBuildingProgress = (buildingName: string): BuildingProgressEntry => {
@@ -843,15 +851,9 @@ export default function BuildingInspectionScreen() {
 
             const sectionToken = getSectionTokenFromInspectionType(inspectionTypeLower);
 
-            const rawBuildingName =
-              (p.unitId && p.unitId !== '-')
-                ? String(p.unitId)
-                : ((p.buildingName && p.buildingName !== '-') ? String(p.buildingName) : 'Building');
+            const rawBuildingName = String(p.buildingId || p.inspectionData?.buildingId || p.buildingName || p.unitId || 'Building');
             const progressEntry = ensureBuildingProgress(rawBuildingName);
-
-            const parsedUnitFromInspectionType = inspectionTypeLower.startsWith('unit_')
-              ? inspectionType.split('_').slice(1).join('_').trim()
-              : '';
+            const parsedUnitFromInspectionType = unitLabel(namesForUnits, rawBuildingName, rawBuildingName, checklistUnit(p));
 
             const responses = p.responses && typeof p.responses === 'object' ? p.responses : {};
             const answeredKeys = Object.keys(responses).filter((k) => {
@@ -870,7 +872,7 @@ export default function BuildingInspectionScreen() {
             } else if (inspectionTypeLower.startsWith('unit')) {
               answeredKeys.forEach((k) => pushUnique(progressEntry.modules.Units.submodules, unitLookup[k] || k));
 
-              if (parsedUnitFromInspectionType) {
+              if (parsedUnitFromInspectionType && answeredKeys.length) {
                 pushUnique(progressEntry.inspectedUnits, parsedUnitFromInspectionType);
                 markUnitNA(progressEntry, parsedUnitFromInspectionType, responses);
               }
@@ -1378,6 +1380,7 @@ export default function BuildingInspectionScreen() {
         inspectorName: inspectorName,
         date: new Date().toISOString(),
         findings: reportFindings,
+        areaChecklist: areaChecklistResults(progressRecords), unitChecklist: unitChecklistResults(progressRecords, propertyUnitNames(property)),
         status: 'in-progress',
         buildingName: (property?.name && property?.name !== '-') ? property.name : 'Building',
         selectedUnits: selectedUnits || [],

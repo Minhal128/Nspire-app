@@ -1,3 +1,4 @@
+import { areaChecklistResults, propertyUnitNames, unitChecklistResults } from '../services/web/reportRules';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
@@ -1215,7 +1216,13 @@ export default function ReportsScreen({ navigation, onMenuPress }: ReportsScreen
         };
       });
 
-      setReports(finalReportsWithProgressBuildings);
+      setReports(finalReportsWithProgressBuildings.map(report => {
+        const property = (propertiesData.properties || propertiesData || []).find((p: any) =>
+          String(p._id || p.id) === report.propertyId);
+        const records = allProgressRecords.filter(p => String(p.propertyId?._id || p.propertyId) === report.propertyId);
+        return { ...report, rawData: { ...report.rawData, property: property || report.rawData.property,
+          areaChecklist: areaChecklistResults(records), unitChecklist: unitChecklistResults(records, propertyUnitNames(property || report.rawData.property)) } };
+      }));
       setProperties(propertiesData.properties || propertiesData || []);
     } catch (error) {
       console.error('Error loading reports:', error);

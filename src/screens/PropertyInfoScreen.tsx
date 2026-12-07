@@ -1,3 +1,4 @@
+import { previousUnitNames } from '../services/web/reportRules';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
@@ -417,7 +418,7 @@ const PropertyInfoScreen: React.FC<Props> = ({ navigation, route }) => {
     selectedUnits.forEach((unit, index) => { given[drawnUnit(unit)] = names[index] || unit; });
     const details = [...(((property as any)?.buildingDetails || []) as any[])];
     const index = details.findIndex((d: any) => d.buildingId === buildingId);
-    if (index >= 0) details[index] = { ...details[index], unitNames: given };
+    if (index >= 0) details[index] = { ...details[index], unitNames: given, unitNameHistory: previousUnitNames(details[index], given) };
     else details.push({ buildingId, unitNames: given });
     (property as any).buildingDetails = details;
     propertyService

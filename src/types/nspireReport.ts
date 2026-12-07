@@ -194,6 +194,8 @@ export interface NSPIREInspectionReport {
   inspectionCounts?: InspectionCounts;
   buildingNames?: string[];
   /** The names the units were given, by building: the report prints them in place of the recorded unit ids. */
+  unitChecklist?: import('../services/web/reportRules').UnitChecklistResult[];
+  areaChecklist?: import('../services/web/reportRules').AreaChecklistResult[];
   unitNames?: Record<string, Record<string, string>>;
 
   // Deficiency Summary (shown at beginning)
