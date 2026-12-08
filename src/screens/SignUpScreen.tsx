@@ -1,3 +1,5 @@
+import ProfessionalRoleField from '../components/ProfessionalRoleField';
+import { rolesForPortal } from '../services/web/reportRules';
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   View,
@@ -31,6 +33,7 @@ interface SignUpScreenProps {
 }
 
 export default function SignUpScreen({ navigation, route }: SignUpScreenProps) {
+  const [professionalRole, setProfessionalRole] = useState("");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
@@ -226,6 +229,10 @@ export default function SignUpScreen({ navigation, route }: SignUpScreenProps) {
       Alert.alert("Error", "Passwords do not match");
       return;
     }
+    if (rolesForPortal(loginType).length && !rolesForPortal(loginType).includes(professionalRole)) {
+      Alert.alert('Professional role', 'Select your professional role to continue.');
+      return;
+    }
     if (!loginType) {
       Alert.alert("Error", "Please select a login type");
       return;
@@ -259,6 +266,7 @@ export default function SignUpScreen({ navigation, route }: SignUpScreenProps) {
         email: email.trim().toLowerCase(),
         password,
         role: loginType,
+        professionalRole: professionalRole || undefined,
         captchaId,
         captchaCode: captchaCode.toUpperCase(),
       });
@@ -423,13 +431,15 @@ export default function SignUpScreen({ navigation, route }: SignUpScreenProps) {
 
             {/* Hardcoded Role Display */}
             <View style={styles.inputContainer}>
-              <Text style={styles.label}>Role</Text>
+              <Text style={styles.label}>Portal</Text>
               <View style={[styles.input, { backgroundColor: '#E5E7EB', opacity: 0.8, justifyContent: 'center' }]}>
                 <Text style={{ color: '#374151', fontSize: 16, fontWeight: '600' }}>
                   {loginType ? loginType.charAt(0).toUpperCase() + loginType.slice(1) : "Loading..."}
                 </Text>
               </View>
             </View>
+
+            <ProfessionalRoleField portal={loginType} value={professionalRole} onChange={setProfessionalRole} />
 
             {/* Captcha */}
             <View style={styles.inputContainer}>

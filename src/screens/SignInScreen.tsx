@@ -1,3 +1,5 @@
+import ProfessionalRoleField from '../components/ProfessionalRoleField';
+import { rolesForPortal } from '../services/web/reportRules';
 import React, { useState } from "react";
 import {
   View,
@@ -20,7 +22,6 @@ import {
 } from "../types/navigation";
 import { Colors, Spacing, BorderRadius, FontSizes } from "../constants";
 import authService from "../services/authService";
-import { storeData, StorageKeys } from "../utils/storage";
 import { useOAuth, useClerk } from '@clerk/clerk-expo';
 import { useWarmUpBrowser } from '../hooks/useWarmUpBrowser';
 
@@ -45,6 +46,7 @@ const PORTAL_ROUTE: { [key: string]: string } = {
 export default function SignInScreen({ navigation, route }: SignInScreenProps) {
   useWarmUpBrowser();
 
+  const [professionalRole, setProfessionalRole] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -55,11 +57,21 @@ export default function SignInScreen({ navigation, route }: SignInScreenProps) {
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
 
-  const userType = route.params?.userType;
+  const [storedPortal, setStoredPortal] = useState<string | null>(null);
+  const userType = route.params?.userType || storedPortal || 'Inspector';
+  React.useEffect(() => {
+    if (!route.params?.userType) AsyncStorage.getItem('selectedPortal').then(setStoredPortal).catch(() => {});
+  }, [route.params?.userType]);
+  const roleSelected = () => {
+    const choices = rolesForPortal(userType);
+    if (!choices.length || choices.includes(professionalRole)) return true;
+    Alert.alert('Professional role', 'Select your professional role to continue.');
+    return false;
+  };
 
   // Persist selected portal to ensure it survives app reload during OAuth
   React.useEffect(() => {
-    if (userType) {
+    if (route.params?.userType) {
       AsyncStorage.setItem('selectedPortal', userType).catch(err =>
         console.error('Failed to persist portal selection:', err)
       );
@@ -113,6 +125,7 @@ export default function SignInScreen({ navigation, route }: SignInScreenProps) {
   const { startOAuthFlow: startAppleFlow } = useOAuth({ strategy: 'oauth_apple' });
 
   const handleLogin = async () => {
+    if (!roleSelected()) return;
     // Validate inputs
     if (!email.trim()) {
       Alert.alert("Error", "Please enter your email");
@@ -139,6 +152,7 @@ export default function SignInScreen({ navigation, route }: SignInScreenProps) {
         password,
         rememberMe,
         role,
+        professionalRole: professionalRole || undefined,
       });
 
       if (response.success) {
@@ -202,6 +216,7 @@ export default function SignInScreen({ navigation, route }: SignInScreenProps) {
   };
 
   const handleGoogleSignIn = async () => {
+    if (!roleSelected()) return;
     try {
       setLoading(true);
 
@@ -369,6 +384,7 @@ export default function SignInScreen({ navigation, route }: SignInScreenProps) {
         email,
         fullName,
         portal,
+        professionalRole: professionalRole || undefined,
         provider
       });
 
@@ -385,54 +401,13 @@ export default function SignInScreen({ navigation, route }: SignInScreenProps) {
     } catch (err: any) {
       console.error('Backend social login error:', err);
 
-      // If backend route not found, proceed directly based on portal selection
-      // This allows OAuth to work even if backend hasn't been deployed with social-login endpoint
-      if (err.message?.includes('Route not found') || err.message?.includes('404')) {
-        console.log('Backend social-login not available, proceeding with portal-based navigation');
-
-        // Map portal to role and dashboard route
-        const portalRoleMap: { [key: string]: string } = {
-          'Inspector': 'inspector',
-          'Management': 'management',
-          'Other': 'other'
-        };
-
-        const portalDashboardMap: { [key: string]: string } = {
-          'Inspector': 'Dashboard',
-          'Management': 'ManagementDashboard',
-          'Other': 'OrderDashboard'
-        };
-
-        // Store user data locally so Dashboard can display the name
-        const userData = {
-          _id: `social_${Date.now()}`,
-          id: `social_${Date.now()}`,
-          fullName: fullName, // This will be the email prefix (e.g., "rminhal" from "rminhal@gmail.com")
-          email: email,
-          role: portalRoleMap[portal] || 'inspector',
-          socialProvider: provider
-        };
-
-        // Store user data using proper storage utilities
-        await storeData(StorageKeys.USER_DATA, userData);
-        await storeData(StorageKeys.USER_TOKEN, `social_${provider}_${Date.now()}`);
-        await storeData(StorageKeys.USER_TYPE, userData.role);
-
-        console.log('Stored social login user data:', userData);
-
-        const dashboardRoute = portalDashboardMap[portal] || 'Dashboard';
-        navigation.reset({
-          index: 0,
-          routes: [{ name: dashboardRoute as any }],
-        });
-      } else {
-        Alert.alert('Error', err.message || 'Backend validation failed');
-        setLoading(false);
-      }
+      Alert.alert('Login failed', err.message || 'Backend validation failed');
+      setLoading(false);
     }
   };
 
   const handleFacebookSignIn = async () => {
+    if (!roleSelected()) return;
     try {
       setLoading(true);
 
@@ -506,6 +481,7 @@ export default function SignInScreen({ navigation, route }: SignInScreenProps) {
   };
 
   const handleAppleSignIn = async () => {
+    if (!roleSelected()) return;
     try {
       setLoading(true);
 
@@ -623,6 +599,8 @@ export default function SignInScreen({ navigation, route }: SignInScreenProps) {
               />
               {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
             </View>
+
+            <ProfessionalRoleField portal={userType} value={professionalRole} onChange={setProfessionalRole} signIn />
 
             {/* Password Input */}
             <View style={styles.inputContainer}>

@@ -368,7 +368,7 @@ const LocationInspectionScreen: React.FC<Props> = ({ navigation, route }) => {
   const isSelectAllChecked = (response: ResponseType) =>
     isBulkChecked(itemIds, responses as any, response as any);
 
-  const handleSelectAll = (response: ResponseType) => {
+  const handleSelectAll = (response: 'No OD' | 'N/A') => {
     const newResponses = computeSelectAllResponses(itemIds, responses as any, response as any);
     if (newResponses === (responses as any)) return;
 
@@ -454,6 +454,7 @@ const LocationInspectionScreen: React.FC<Props> = ({ navigation, route }) => {
             />
             <Text style={styles.selectAllItemText}>All No OD</Text>
           </TouchableOpacity>
+          <Text style={styles.observeDeficiencyText}>Observe Deficiency</Text>
           <TouchableOpacity
             style={styles.selectAllItem}
             onPress={() => handleSelectAll('N/A')}
@@ -819,6 +820,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  observeDeficiencyText: {
+    flexShrink: 1,
+    textAlign: 'center',
+    textTransform: 'uppercase',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#DC2626',
   },
   selectAllItemText: {
     fontSize: 13,

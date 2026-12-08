@@ -1,3 +1,4 @@
+import { reportInspectorName } from '../services/web/reportRules';
 import { areaChecklistResults, propertyUnitNames, unitChecklistResults } from '../services/web/reportRules';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -218,7 +219,7 @@ export default function InspectionStatusScreen({ navigation }: InspectionStatusS
       // a name and an address but not the buildings, and the report has a
       // block for every building.
       property: { ...(typeof inspection.property === 'object' ? inspection.property : {}), ...property },
-      inspectorName: inspection.inspector?.fullName || inspection.inspectorName,
+      inspectorName: reportInspectorName(inspection.inspector?.fullName, inspection.inspector?.professionalRole) || inspection.inspectorName,
       notes: inspection.notes,
       status: inspection.status,
     } as any);

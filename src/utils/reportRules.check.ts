@@ -186,8 +186,8 @@ assert.strictEqual(reportBuilding('bldg c', names), 'BLDG C');
 assert.strictEqual(reportBuilding('Annex', names), 'Annex', 'a building the property does not know keeps its name');
 assert.deepStrictEqual(
   reportBuildings(names, [{ building: 'B2' }, { building: 'Annex' }]),
-  ['B1', 'B2', 'BLDG C', 'B4', 'Annex'],
-  'every building of the property, then any other a row names',
+  ['B2', 'Annex'],
+  'inspected buildings in property order, then other recorded buildings',
 );
 
 // --- the document -------------------------------------------------------------------
@@ -297,12 +297,12 @@ assert.ok(!text.includes('Property Total') && !text.includes('Common Area'), 'B:
 // C
 order('Deficiency Summary', 'Inspectable Area', 'Life-Threatening', 'Severe', 'Moderate', 'Low', 'Outside 1 0 1 0', 'Inside 1 0 1 0', 'Units 2 2 1 0');
 
-// D -- all four buildings, in the property's order; B4 has nothing and still has its block
-order('Building: B1', 'Building: B2', 'Building: BLDG C', 'Building: B4');
+// D -- inspected buildings only, in property order
+order('Building: B1', 'Building: B2', 'Building: BLDG C');
 order('Building: B1', 'Outside Deficiencies', 'No deficiencies found.', 'Inside Deficiencies', 'No deficiencies found.', 'Unit Deficiencies', 'Unit 001', 'Building: B2');
-order('Building: B4', 'Outside Deficiencies', 'No deficiencies found.', 'Inside Deficiencies', 'No deficiencies found.', 'Unit Deficiencies', 'No deficiencies found.');
+assert.ok(!text.includes('Building: B4'));
 order('Building: B2', 'Unit Deficiencies', 'Unit 002', 'Unit 010', 'Building: BLDG C');
-order('Building: BLDG C', 'Unit 001', 'Carbon monoxide alarm is inoperable', 'Unit 003', 'Building: B4');
+order('Building: BLDG C', 'Unit 001', 'Carbon monoxide alarm is inoperable', 'Unit 003');
 assert.ok(!text.includes('Building: b3'), 'D: a row recorded against B3 is filed under the building\'s own name');
 
 // R

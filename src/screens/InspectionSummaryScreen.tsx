@@ -1,3 +1,4 @@
+import { reportInspectorName } from '../services/web/reportRules';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -521,7 +522,7 @@ const InspectionSummaryScreen = ({ navigation, route }: Props) => {
     const buildingName = property.name || buildingId || 'B1';
     const user: any = await authService.getCurrentUser().catch(() => null);
     const inspectorName: string =
-      user?.fullName
+      reportInspectorName(user?.fullName, user?.professionalRole)
       || [user?.firstName, user?.lastName].filter(Boolean).join(' ')
       || user?.email?.split('@')[0]
       || 'Inspector';

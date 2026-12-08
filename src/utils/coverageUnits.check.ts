@@ -5,6 +5,7 @@
  */
 
 import assert from 'node:assert';
+import { buildingInspectionUnits, inspectionBuildingRows } from '../services/unitSamplingService.ts';
 import { resolveCoverageUnits, buildUnitList } from './coverageUnits.ts';
 
 // --- labels ---------------------------------------------------------------
@@ -52,5 +53,17 @@ for (const coverage of ['100', '50', 'random']) {
     `${coverage} @ 0: nothing to inspect`
   );
 }
+
+const draw = buildingInspectionUnits(30, 4, 'random', 'inspection-qa-30', 'B1');
+assert.equal(new Set(draw).size, 4);
+assert.ok(draw.some(unit => Number(unit.slice(5)) > 4));
+assert.deepEqual(draw, buildingInspectionUnits(30, 4, 'random', 'inspection-qa-30', 'B1', draw.slice(0, 2)));
+assert.notDeepEqual(draw, buildingInspectionUnits(30, 4, 'random', 'inspection-qa-30', 'B2'));
+const resumed = buildingInspectionUnits(30, 4, 'random', 'inspection-qa-30', 'B1', ['Unit 001', 'Unit 002']);
+assert.ok(resumed.includes('Unit 001') && resumed.includes('Unit 002'));
+assert.equal(resumed.length, 4);
+assert.deepEqual(buildingInspectionUnits(30, 0, 'random', 'p', 'B2'), []);
+assert.deepEqual(inspectionBuildingRows(30, 3, 6, [{ totalUnits: 0 }, { totalUnits: 10 }, { totalUnits: 20 }])
+  .map(b => b.unitsForInspection), [0, 2, 4]);
 
 console.log('coverageUnits.check.ts OK');

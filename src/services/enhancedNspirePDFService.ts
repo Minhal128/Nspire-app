@@ -1,3 +1,4 @@
+import { reportSignerName } from './web/reportRules';
 /**
  * Enhanced NSPIRE PDF Report Service for Mobile
  * Lightweight version optimized for mobile WebView PDF generation.
@@ -1759,7 +1760,7 @@ class EnhancedNSPIREPDFReportService {
       metadata: {
         inspectionNo: data.inspectionNo || data.inspectionId || `INSP-${Date.now().toString(36).toUpperCase()}`,
         inspectionType: data.inspectionType || 'General NSPIRE',
-        escortName: data.inspectorName || data.inspector?.fullName || 'Inspector',
+        escortName: reportSignerName(data.inspectorName, data.inspector) || 'Inspector',
         propertyAddress: data.propertyAddress || data.property?.address || 'pink avenue karachi',
         propertyName: data.propertyName || data.property?.name || 'Property Name',
         propertyId: data.propertyId || data.property?._id || 'PROP-001',
@@ -1773,7 +1774,7 @@ class EnhancedNSPIREPDFReportService {
         calculatedScore: data.calculatedScore || finalScore,
         healthSafetyThreshold: 60,
         physicalConditionThreshold: 60,
-        inspectorName: data.inspectorName || data.inspector?.fullName || 'Inspector',
+        inspectorName: reportSignerName(data.inspectorName, data.inspector) || 'Inspector',
         inspectorId: data.inspectorId || data.inspector?._id || 'INS-001'
       },
 
@@ -1798,7 +1799,7 @@ class EnhancedNSPIREPDFReportService {
       recommendations: data.recommendations || [],
 
       certification: {
-        certifiedBy: data.inspectorName || data.inspector?.fullName || 'Inspector',
+        certifiedBy: reportSignerName(data.inspectorName, data.inspector) || 'Inspector',
         certificationDate: now.toLocaleDateString(),
         certificationStatement: 'I certify that this inspection was conducted in accordance with INSPIRE protocols and that the findings documented in this report accurately reflect the conditions observed during the inspection.'
       }

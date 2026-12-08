@@ -12,6 +12,7 @@ export interface LoginCredentials {
   email: string;
   password: string;
   rememberMe?: boolean;
+  professionalRole?: string;
   role?: string;
 }
 
@@ -19,6 +20,7 @@ export interface SignupCredentials {
   fullName: string;
   email: string;
   password: string;
+  professionalRole?: string;
   role: string;
 }
 
@@ -113,6 +115,7 @@ class AuthService {
 
       return null;
     } catch (error) {
+      if (isUnreachableError(error)) return getData(StorageKeys.USER_DATA);
       console.log("Failed to get current user:", error);
       return null;
     }
@@ -184,6 +187,7 @@ class AuthService {
     email: string;
     fullName?: string;
     portal: string;
+    professionalRole?: string;
     provider: string
   }): Promise<AuthResponse> {
     try {

@@ -21,13 +21,13 @@ export const getToggleableItemIds = (
   itemIds: string[],
   responses: ResponseMap,
   target: ResponseValue,
-): string[] =>
-  itemIds.filter((id) => {
+): string[] => {
+  if (target === 'OD') return [];
+  return itemIds.filter((id) => {
     const current = responses[id];
-    // A recorded deficiency pins the item to OD.
-    if (target !== 'OD' && current === 'OD') return false;
     return current === undefined || current === null || current === target;
   });
+};
 
 /** Whether the bulk checkbox for `target` should render as checked. */
 export const isSelectAllChecked = (

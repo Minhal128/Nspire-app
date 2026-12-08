@@ -1,3 +1,4 @@
+import { reportInspectorName } from '../services/web/reportRules';
 import { areaChecklistResults, checklistUnit, propertyUnitNames, unitChecklistResults, unitLabel } from '../services/web/reportRules';
 import { calculatePropertyProgress } from '../utils/inspectionProgressUtils';
 import React, { useState, useCallback, useMemo } from 'react';
@@ -24,6 +25,7 @@ import { RootStackParamList } from '../types/navigation';
 import offlineStorageService from '../services/offlineStorageService';
 import { globalInspectionProgress } from '../utils/globalState';
 import { generateNSPIREReport } from '../utils/nspireReportUtils';
+import { buildingInspectionUnits, inspectionBuildingRows } from '../services/unitSamplingService';
 import { resolveCoverageUnits } from '../utils/coverageUnits';
 import { buildInProgressReportHtml } from '../utils/reportPreviewUtils';
 import { markUnitNA } from '../utils/unitNA';
@@ -127,26 +129,9 @@ export default function BuildingInspectionScreen() {
   // `??`, not `||`: a property with no units has 0, not "unknown".
   const totalUnits = property.units ?? 1;
 
-  // Initialise editable building rows
-  const initBuildings = useCallback((): BuildingRow[] => {
-    const baseTotal = Math.floor(totalUnits / totalBuildings);
-    const remainderTotal = totalUnits % totalBuildings;
+  const [buildings, setBuildings] = useState<BuildingRow[]>(() =>
+    inspectionBuildingRows(totalUnits, totalBuildings, calculatedUnits, property.buildingDetails));
 
-    const baseInspection = Math.floor(calculatedUnits / totalBuildings);
-    const remainderInspection = calculatedUnits % totalBuildings;
-
-    const rows: BuildingRow[] = [];
-    for (let i = 0; i < totalBuildings; i++) {
-      rows.push({
-        buildingId: `B${i + 1}`,
-        totalUnits: baseTotal + (i < remainderTotal ? 1 : 0),
-        unitsForInspection: baseInspection + (i < remainderInspection ? 1 : 0),
-      });
-    }
-    return rows;
-  }, [totalBuildings, totalUnits, calculatedUnits]);
-
-  const [buildings, setBuildings] = useState<BuildingRow[]>(initBuildings);
   // The building whose Start Inspection is being checked against the lock, so
   // a second tap does not start a second check.
 
@@ -262,13 +247,8 @@ export default function BuildingInspectionScreen() {
     setCoverage(pendingCoverage);
     setCalculatedUnits(pendingCalculatedUnits);
 
-    // Redistribute the new allocation evenly across buildings
-    const base = Math.floor(pendingCalculatedUnits / totalBuildings);
-    const remainder = pendingCalculatedUnits % totalBuildings;
-    setBuildings(prev => prev.map((b, i) => ({
-      ...b,
-      unitsForInspection: base + (i < remainder ? 1 : 0),
-    })));
+    const allocated = inspectionBuildingRows(totalUnits, totalBuildings, pendingCalculatedUnits, buildings);
+    setBuildings(allocated);
 
     const propId = property._id || (property as any).id;
     if (!propId) return;
@@ -280,11 +260,11 @@ export default function BuildingInspectionScreen() {
       await propertyService.updateProperty(String(propId), {
         inspectionCoverage: pendingCoverage,
         calculatedUnits: pendingCalculatedUnits,
-        buildingDetails: buildings.map((b, i) => ({
+        buildingDetails: allocated.map(b => ({
           ...(stored.find((d: any) => d.buildingId === b.buildingId) || {}),
           buildingId: b.buildingId,
           totalUnits: b.totalUnits,
-          unitsForInspection: base + (i < remainder ? 1 : 0),
+          unitsForInspection: b.unitsForInspection,
         })),
       });
     } catch (error: any) {
@@ -298,11 +278,13 @@ export default function BuildingInspectionScreen() {
     // Start Inspection never refused one. Only its Units section stays empty.
     // This used to stop here with "No Units", so such a building could not be
     // inspected at all.
-    const buildingUnits: string[] = [];
-    for (let i = 1; i <= building.unitsForInspection; i++) {
-      const unitNumber = String(i).padStart(3, '0');
-      buildingUnits.push(`Unit ${unitNumber}`);
-    }
+    const names = property.buildingDetails?.find((d: any) => d.buildingId === building.buildingId)?.unitNames || {};
+    const renamed = Object.keys(names).filter(key => names[key] && names[key] !== key);
+    const started = unitChecklistResults(progressRecords, propertyUnitNames(property))
+      .filter(row => row.building === building.buildingId).map(row => row.unit);
+    const buildingUnits = buildingInspectionUnits(building.totalUnits, building.unitsForInspection, coverage,
+      String(property._id || property.id || property.propertyId), building.buildingId,
+      [...renamed, ...started, ...(completedUnitsMap[building.buildingId] || [])]);
 
     navigation.navigate('InspectionCategories' as any, {
       property: property,
@@ -338,6 +320,7 @@ export default function BuildingInspectionScreen() {
       } else if (user && user.email) {
         inspector = user.email.split('@')[0];
       }
+      inspector = reportInspectorName(inspector, user?.professionalRole);
       setInspectorName(inspector);
       const propertyIdStr = String(property._id || property.propertyId || property.id);
 

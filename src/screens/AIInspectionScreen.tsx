@@ -100,7 +100,7 @@ export default function AIInspectionScreen({ navigation, route }: AIInspectionSc
     }
   };
 
-  const handleSelectAll = (status: InspectionStatus, type: 'outside' | 'inside') => {
+  const handleSelectAll = (status: 'No OD' | 'N/A', type: 'outside' | 'inside') => {
     if (type === 'outside') {
       setOutsideItems(outsideItems.map(item => ({ ...item, status })));
     } else {
@@ -219,12 +219,9 @@ export default function AIInspectionScreen({ navigation, route }: AIInspectionSc
         >
           <Text style={styles.selectAllText}>Select All{'\n'}No OD</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.selectAllButton}
-          onPress={() => handleSelectAll('OD', type)}
-        >
+        <View style={styles.selectAllButton}>
           <Text style={styles.selectAllText}>Observe{'\n'}Deficiency</Text>
-        </TouchableOpacity>
+        </View>
         <TouchableOpacity
           style={styles.selectAllButton}
           onPress={() => handleSelectAll('N/A', type)}

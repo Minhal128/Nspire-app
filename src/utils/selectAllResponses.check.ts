@@ -77,16 +77,9 @@ assert.deepStrictEqual(
 );
 assert.strictEqual(isSelectAllChecked(items, allOD, 'No OD'), false, 'nothing toggleable => unchecked');
 
-// --- OD itself can still be bulk-toggled ----------------------------------
-assert.deepStrictEqual(
-  computeSelectAllResponses(items, {}, 'OD'),
-  { a: 'OD', b: 'OD', c: 'OD' },
-  'Select All OD sets every unanswered item',
-);
-assert.deepStrictEqual(
-  computeSelectAllResponses(items, allOD, 'OD'),
-  {},
-  'Select All OD toggles a full OD group off',
-);
+// A middle-column action can neither mark nor clear an entire group of deficiencies.
+assert.deepStrictEqual(computeSelectAllResponses(items, {}, 'OD'), {});
+assert.deepStrictEqual(computeSelectAllResponses(items, allOD, 'OD'), allOD);
+assert.strictEqual(isSelectAllChecked(items, allOD, 'OD'), false);
 
 console.log('selectAllResponses: all checks passed');

@@ -27,6 +27,7 @@ export interface User {
   _id: string;
   id?: string;
   fullName: string;
+  professionalRole?: string;
   email: string;
   role: string;
   lastLogin?: string;

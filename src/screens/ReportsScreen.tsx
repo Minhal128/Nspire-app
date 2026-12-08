@@ -1,3 +1,4 @@
+import { reportInspectorName } from '../services/web/reportRules';
 import { areaChecklistResults, propertyUnitNames, unitChecklistResults } from '../services/web/reportRules';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -375,7 +376,7 @@ export default function ReportsScreen({ navigation, onMenuPress }: ReportsScreen
             inspectionUnitValue,
             inspectionTypeUnit,
           ]),
-          inspector: (inspection as any).inspector?.fullName || (inspection as any).inspectorName || storedUser?.fullName || 'Unknown',
+          inspector: reportInspectorName((inspection as any).inspector?.fullName, (inspection as any).inspector?.professionalRole) || (inspection as any).inspectorName || reportInspectorName(storedUser?.fullName, storedUser?.professionalRole) || 'Unknown',
           date: new Date(inspection.completedDate || inspection.scheduledDate || (inspection as any).createdAt).toLocaleDateString('en-US', {
             month: 'short',
             day: 'numeric',
@@ -433,7 +434,7 @@ export default function ReportsScreen({ navigation, onMenuPress }: ReportsScreen
                 extractedUnitId,
                 localDraftTypeUnit,
               ]),
-              inspector: storedUser?.fullName || 'Draft Inspector',
+              inspector: reportInspectorName(storedUser?.fullName, storedUser?.professionalRole) || 'Draft Inspector',
               date: new Date(draftData.updatedAt || draftData.createdAt || draftData.savedAt || Date.now()).toLocaleDateString('en-US', {
                 month: 'short', day: 'numeric', year: 'numeric'
               }) + ' (Draft)',
@@ -526,7 +527,7 @@ export default function ReportsScreen({ navigation, onMenuPress }: ReportsScreen
               p.unitId,
               backendDraftTypeUnit,
             ]),
-            inspector: storedUser?.fullName || 'Draft Inspector',
+            inspector: reportInspectorName(storedUser?.fullName, storedUser?.professionalRole) || 'Draft Inspector',
             date: new Date(p.updatedAt || p.createdAt || p?.inspectionData?.savedAt || Date.now()).toLocaleDateString('en-US', {
               month: 'short', day: 'numeric', year: 'numeric'
             }) + ' (Draft)',
@@ -710,7 +711,7 @@ export default function ReportsScreen({ navigation, onMenuPress }: ReportsScreen
             property: aggregate.propertyName,
             propertyId: aggregate.propertyId,
             unit: aggregate.buildingLabel,
-            inspector: storedUser?.fullName || 'Inspector',
+            inspector: reportInspectorName(storedUser?.fullName, storedUser?.professionalRole) || 'Inspector',
             date: resolvedDate.toLocaleDateString('en-US', {
               month: 'short',
               day: 'numeric',
